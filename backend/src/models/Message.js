@@ -16,7 +16,7 @@ module.exports = (sequelize) => {
       allowNull: false,
     },
     type: {
-      type: DataTypes.ENUM('text', 'image', 'file', 'audio', 'video', 'system', 'payment'),
+      type: DataTypes.ENUM('text', 'image', 'file', 'audio', 'video', 'voice', 'system', 'payment', 'location', 'contact', 'sticker'),
       defaultValue: 'text',
     },
     content: {
@@ -24,6 +24,10 @@ module.exports = (sequelize) => {
       allowNull: true,
     },
     mediaUrl: {
+      type: DataTypes.STRING(500),
+      allowNull: true,
+    },
+    thumbnailUrl: {
       type: DataTypes.STRING(500),
       allowNull: true,
     },
@@ -35,9 +39,57 @@ module.exports = (sequelize) => {
       type: DataTypes.ENUM('sent', 'delivered', 'read'),
       defaultValue: 'sent',
     },
+    replyToId: {
+      type: DataTypes.UUID,
+      allowNull: true,
+    },
+    forwardedFromId: {
+      type: DataTypes.UUID,
+      allowNull: true,
+    },
+    isForwarded: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false,
+    },
+    isEdited: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false,
+    },
+    editedAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+    },
     isDeleted: {
       type: DataTypes.BOOLEAN,
       defaultValue: false,
+    },
+    deletedForEveryone: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false,
+    },
+    isStarred: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false,
+    },
+    disappearsAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+    },
+    duration: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+    },
+    fileName: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
+    },
+    fileSize: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+    },
+    mimeType: {
+      type: DataTypes.STRING(100),
+      allowNull: true,
     },
   }, {
     tableName: 'messages',
@@ -45,6 +97,8 @@ module.exports = (sequelize) => {
     indexes: [
       { fields: ['chatId', 'createdAt'] },
       { fields: ['senderId'] },
+      { fields: ['replyToId'] },
+      { fields: ['disappearsAt'] },
     ],
   });
 

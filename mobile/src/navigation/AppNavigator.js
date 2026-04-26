@@ -1,39 +1,43 @@
 import React, { useEffect } from 'react';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { Text, View, StyleSheet } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { connectSocket, disconnectSocket } from '../services/socketService';
-import { COLORS, SIZES } from '../utils/constants';
+import { COLORS } from '../utils/constants';
 
-// Auth Screens
+// Auth screens
 import WelcomeScreen from '../screens/auth/WelcomeScreen';
 import LoginScreen from '../screens/auth/LoginScreen';
 import OTPScreen from '../screens/auth/OTPScreen';
 import SetupProfileScreen from '../screens/auth/SetupProfileScreen';
 
-// Main Screens
+// Main screens
 import ChatListScreen from '../screens/chat/ChatListScreen';
 import ConversationScreen from '../screens/chat/ConversationScreen';
 import ContactsScreen from '../screens/contacts/ContactsScreen';
 import WalletScreen from '../screens/wallet/WalletScreen';
 import SendMoneyScreen from '../screens/wallet/SendMoneyScreen';
 import DepositScreen from '../screens/wallet/DepositScreen';
+import WalletPinScreen from '../screens/wallet/WalletPinScreen';
+import PaymentRequestsScreen from '../screens/wallet/PaymentRequestsScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
+import StatusScreen from '../screens/status/StatusScreen';
+import StatusViewerScreen from '../screens/status/StatusViewerScreen';
+import CallsScreen from '../screens/calls/CallsScreen';
 
-const Stack = createNativeStackNavigator();
+const Stack = createStackNavigator();
 const Tab = createBottomTabNavigator();
 
-const TabIcon = ({ label, focused }) => (
-  <View style={styles.tabIcon}>
-    <Text style={[styles.tabEmoji, focused && styles.tabEmojiActive]}>
-      {label === 'Chats' ? '💬' :
-        label === 'Contacts' ? '👥' :
-          label === 'Wallet' ? '💳' : '⚙️'}
-    </Text>
-    <Text style={[styles.tabLabel, focused && styles.tabLabelActive]}>
-      {label}
-    </Text>
+const TabIcon = ({ label, icon, focused, badge }) => (
+  <View style={styles.tabItem}>
+    <Text style={[styles.tabIcon, focused && styles.tabIconActive]}>{icon}</Text>
+    {badge > 0 && (
+      <View style={styles.badge}>
+        <Text style={styles.badgeText}>{badge > 99 ? '99+' : badge}</Text>
+      </View>
+    )}
+    <Text style={[styles.tabLabel, focused && styles.tabLabelActive]}>{label}</Text>
   </View>
 );
 
@@ -51,7 +55,13 @@ const MainTabs = () => {
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
-        tabBarStyle: styles.tabBar,
+        tabBarStyle: {
+          height: 85,
+          paddingTop: 8,
+          borderTopWidth: 1,
+          borderTopColor: COLORS.border,
+          backgroundColor: COLORS.white,
+        },
         tabBarShowLabel: false,
       }}
     >
@@ -59,42 +69,47 @@ const MainTabs = () => {
         name="ChatList"
         component={ChatListScreen}
         options={{
-          tabBarIcon: ({ focused }) => <TabIcon label="Chats" focused={focused} />,
+          tabBarIcon: ({ focused }) => <TabIcon label="Chats" icon="💬" focused={focused} />,
+        }}
+      />
+      <Tab.Screen
+        name="Status"
+        component={StatusScreen}
+        options={{
+          tabBarIcon: ({ focused }) => <TabIcon label="Status" icon="🔵" focused={focused} />,
+        }}
+      />
+      <Tab.Screen
+        name="Calls"
+        component={CallsScreen}
+        options={{
+          tabBarIcon: ({ focused }) => <TabIcon label="Calls" icon="📞" focused={focused} />,
         }}
       />
       <Tab.Screen
         name="Contacts"
         component={ContactsScreen}
         options={{
-          tabBarIcon: ({ focused }) => <TabIcon label="Contacts" focused={focused} />,
+          tabBarIcon: ({ focused }) => <TabIcon label="Contacts" icon="👥" focused={focused} />,
         }}
       />
       <Tab.Screen
         name="Wallet"
         component={WalletScreen}
         options={{
-          tabBarIcon: ({ focused }) => <TabIcon label="Wallet" focused={focused} />,
+          tabBarIcon: ({ focused }) => <TabIcon label="Wallet" icon="💳" focused={focused} />,
         }}
       />
       <Tab.Screen
         name="Profile"
         component={ProfileScreen}
         options={{
-          tabBarIcon: ({ focused }) => <TabIcon label="Settings" focused={focused} />,
+          tabBarIcon: ({ focused }) => <TabIcon label="Profile" icon="⚙️" focused={focused} />,
         }}
       />
     </Tab.Navigator>
   );
 };
-
-const AuthStack = () => (
-  <Stack.Navigator screenOptions={{ headerShown: false }}>
-    <Stack.Screen name="Welcome" component={WelcomeScreen} />
-    <Stack.Screen name="Login" component={LoginScreen} />
-    <Stack.Screen name="OTPVerification" component={OTPScreen} />
-    <Stack.Screen name="SetupProfile" component={SetupProfileScreen} />
-  </Stack.Navigator>
-);
 
 const AppNavigator = () => {
   const { isAuthenticated, isLoading } = useAuth();
@@ -102,48 +117,30 @@ const AppNavigator = () => {
   if (isLoading) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator size="large" color={COLORS.primary} />
+        <Text style={styles.loadingText}>PULSE</Text>
       </View>
     );
   }
 
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
-      {isAuthenticated ? (
+      {!isAuthenticated ? (
         <>
-          <Stack.Screen name="Main" component={MainTabs} />
-          <Stack.Screen
-            name="Conversation"
-            component={ConversationScreen}
-            options={{
-              headerShown: true,
-              headerBackTitle: 'Back',
-              headerTintColor: COLORS.primary,
-            }}
-          />
-          <Stack.Screen
-            name="SendMoney"
-            component={SendMoneyScreen}
-            options={{
-              headerShown: true,
-              headerTitle: 'Send Money',
-              headerBackTitle: 'Back',
-              headerTintColor: COLORS.primary,
-            }}
-          />
-          <Stack.Screen
-            name="Deposit"
-            component={DepositScreen}
-            options={{
-              headerShown: true,
-              headerTitle: 'Deposit',
-              headerBackTitle: 'Back',
-              headerTintColor: COLORS.primary,
-            }}
-          />
+          <Stack.Screen name="Welcome" component={WelcomeScreen} />
+          <Stack.Screen name="Login" component={LoginScreen} />
+          <Stack.Screen name="OTPVerification" component={OTPScreen} />
+          <Stack.Screen name="SetupProfile" component={SetupProfileScreen} />
         </>
       ) : (
-        <Stack.Screen name="Auth" component={AuthStack} />
+        <>
+          <Stack.Screen name="MainTabs" component={MainTabs} />
+          <Stack.Screen name="Conversation" component={ConversationScreen} />
+          <Stack.Screen name="SendMoney" component={SendMoneyScreen} />
+          <Stack.Screen name="Deposit" component={DepositScreen} />
+          <Stack.Screen name="WalletPin" component={WalletPinScreen} />
+          <Stack.Screen name="PaymentRequests" component={PaymentRequestsScreen} />
+          <Stack.Screen name="StatusViewer" component={StatusViewerScreen} />
+        </>
       )}
     </Stack.Navigator>
   );
@@ -154,40 +151,51 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: COLORS.background,
+    backgroundColor: COLORS.primary,
   },
-  tabBar: {
-    backgroundColor: COLORS.background,
-    borderTopWidth: 0.5,
-    borderTopColor: COLORS.border,
-    height: 85,
-    paddingTop: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 10,
+  loadingText: {
+    fontSize: 36,
+    fontWeight: 'bold',
+    color: COLORS.white,
+    letterSpacing: 4,
   },
-  tabIcon: {
+  tabItem: {
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
   },
-  tabEmoji: {
+  tabIcon: {
     fontSize: 22,
     opacity: 0.5,
   },
-  tabEmojiActive: {
+  tabIconActive: {
     opacity: 1,
   },
   tabLabel: {
     fontSize: 10,
-    color: COLORS.textLight,
-    marginTop: 4,
-    fontWeight: '500',
+    color: COLORS.textSecondary,
+    marginTop: 2,
   },
   tabLabelActive: {
     color: COLORS.primary,
     fontWeight: '600',
+  },
+  badge: {
+    position: 'absolute',
+    top: -4,
+    right: -10,
+    backgroundColor: COLORS.error,
+    borderRadius: 10,
+    minWidth: 18,
+    height: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+  },
+  badgeText: {
+    color: COLORS.white,
+    fontSize: 10,
+    fontWeight: 'bold',
   },
 });
 
