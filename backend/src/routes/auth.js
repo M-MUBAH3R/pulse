@@ -3,7 +3,7 @@ const { body } = require('express-validator');
 const { validate } = require('../middleware/validate');
 const { authenticate } = require('../middleware/auth');
 const authService = require('../services/authService');
-const { User } = require('../models');
+const { User, AuditLog } = require('../models');
 
 const router = express.Router();
 
@@ -26,7 +26,18 @@ router.post('/verify-otp',
   validate,
   async (req, res) => {
     try {
+      const ipAddress = req.ip || req.connection.remoteAddress;
       const result = await authService.verifyOTP(req.body.phone, req.body.otp);
+
+      await AuditLog.create({
+        userId: result.user.id,
+        action: 'login',
+        resource: 'auth',
+        ipAddress,
+        userAgent: req.headers['user-agent'],
+        status: 'success',
+      });
+
       res.json(result);
     } catch (error) {
       res.status(400).json({ error: error.message });
@@ -52,6 +63,106 @@ router.put('/profile', authenticate,
 
       await req.user.update(updates);
       res.json({ user: req.user.toSafeJSON() });
+    } catch (error) {
+      res.status(400).json({ error: error.message });
+    }
+  }
+);
+
+// Privacy settings
+router.put('/privacy', authenticate,
+  body('privacyLastSeen').optional().isIn(['everyone', 'contacts', 'nobody']),
+  body('privacyProfilePhoto').optional().isIn(['everyone', 'contacts', 'nobody']),
+  body('privacyAbout').optional().isIn(['everyone', 'contacts', 'nobody']),
+  body('privacyReadReceipts').optional().isBoolean(),
+  validate,
+  async (req, res) => {
+    try {
+      const updates = {};
+      const fields = ['privacyLastSeen', 'privacyProfilePhoto', 'privacyAbout', 'privacyReadReceipts'];
+      for (const field of fields) {
+        if (req.body[field] !== undefined) updates[field] = req.body[field];
+      }
+      await req.user.update(updates);
+      res.json({ user: req.user.toSafeJSON() });
+    } catch (error) {
+      res.status(400).json({ error: error.message });
+    }
+  }
+);
+
+// Push notifications
+router.put('/push-token', authenticate,
+  body('token').notEmpty().withMessage('Push token is required'),
+  validate,
+  async (req, res) => {
+    try {
+      await req.user.update({
+        pushToken: req.body.token,
+        notificationsEnabled: true,
+      });
+      res.json({ message: 'Push token updated' });
+    } catch (error) {
+      res.status(400).json({ error: error.message });
+    }
+  }
+);
+
+// Biometric auth
+router.post('/biometric/enable', authenticate,
+  body('publicKey').notEmpty().withMessage('Public key required'),
+  validate,
+  async (req, res) => {
+    try {
+      await req.user.update({
+        biometricEnabled: true,
+        biometricPublicKey: req.body.publicKey,
+      });
+      res.json({ message: 'Biometric authentication enabled' });
+    } catch (error) {
+      res.status(400).json({ error: error.message });
+    }
+  }
+);
+
+router.post('/biometric/disable', authenticate, async (req, res) => {
+  try {
+    await req.user.update({
+      biometricEnabled: false,
+      biometricPublicKey: null,
+    });
+    res.json({ message: 'Biometric authentication disabled' });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+// Change PIN
+router.put('/pin', authenticate,
+  body('currentPin').optional(),
+  body('newPin').isLength({ min: 4, max: 6 }).isNumeric().withMessage('PIN must be 4-6 digits'),
+  validate,
+  async (req, res) => {
+    try {
+      if (req.user.pin) {
+        if (!req.body.currentPin) {
+          return res.status(400).json({ error: 'Current PIN is required' });
+        }
+        const valid = await req.user.verifyPin(req.body.currentPin);
+        if (!valid) {
+          return res.status(400).json({ error: 'Current PIN is incorrect' });
+        }
+      }
+      await req.user.update({ pin: req.body.newPin });
+
+      await AuditLog.create({
+        userId: req.userId,
+        action: 'pin_changed',
+        resource: 'auth',
+        status: 'success',
+      });
+
+      res.json({ message: 'PIN updated successfully' });
     } catch (error) {
       res.status(400).json({ error: error.message });
     }

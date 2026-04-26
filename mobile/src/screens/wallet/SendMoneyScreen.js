@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, StyleSheet, Alert, TouchableOpacity, FlatList,
-  KeyboardAvoidingView, Platform,
+  KeyboardAvoidingView, Platform, TextInput,
 } from 'react-native';
 import Input from '../../components/Input';
 import Button from '../../components/Button';
@@ -15,9 +15,11 @@ const SendMoneyScreen = ({ navigation }) => {
   const [selectedContact, setSelectedContact] = useState(null);
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
+  const [pin, setPin] = useState(['', '', '', '']);
   const [balance, setBalance] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [step, setStep] = useState('select'); // select, amount, confirm
+  const [step, setStep] = useState('select');
+  const pinRefs = useRef([]);
 
   useEffect(() => {
     loadData();
@@ -30,7 +32,7 @@ const SendMoneyScreen = ({ navigation }) => {
         getBalance(),
       ]);
       setContacts(contactsData.contacts);
-      setBalance(balanceData.balance);
+      setBalance(parseFloat(balanceData.balance));
     } catch (error) {
       console.error('Error loading data:', error);
     }
@@ -51,16 +53,36 @@ const SendMoneyScreen = ({ navigation }) => {
       Alert.alert('Error', 'Insufficient balance');
       return;
     }
+    if (amountNum > 2000) {
+      Alert.alert('Error', 'Amount exceeds per-transaction limit of $2,000');
+      return;
+    }
     setStep('confirm');
   };
 
+  const handlePinChange = (value, index) => {
+    const newPin = [...pin];
+    newPin[index] = value;
+    setPin(newPin);
+    if (value && index < 3) {
+      pinRefs.current[index + 1]?.focus();
+    }
+  };
+
   const handleSend = async () => {
+    const pinStr = pin.join('');
+    if (pinStr.length < 4) {
+      Alert.alert('Error', 'Please enter your 4-digit wallet PIN');
+      return;
+    }
+
     setLoading(true);
     try {
       await sendMoney(
         selectedContact.contactUser.id,
         parseFloat(amount),
-        note || undefined
+        note || undefined,
+        pinStr
       );
       Alert.alert(
         'Success',
@@ -69,6 +91,8 @@ const SendMoneyScreen = ({ navigation }) => {
       );
     } catch (error) {
       Alert.alert('Error', error.message || 'Failed to send money');
+      setPin(['', '', '', '']);
+      pinRefs.current[0]?.focus();
     } finally {
       setLoading(false);
     }
@@ -95,7 +119,13 @@ const SendMoneyScreen = ({ navigation }) => {
   if (step === 'select') {
     return (
       <View style={styles.container}>
-        <Text style={styles.title}>Send to</Text>
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => navigation.goBack()}>
+            <Text style={styles.backText}>{'< Back'}</Text>
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Send Money</Text>
+          <View style={{ width: 50 }} />
+        </View>
         <FlatList
           data={contacts}
           renderItem={renderContactItem}
@@ -117,18 +147,22 @@ const SendMoneyScreen = ({ navigation }) => {
         style={styles.container}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => setStep('select')}>
+            <Text style={styles.backText}>{'< Back'}</Text>
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Enter Amount</Text>
+          <View style={{ width: 50 }} />
+        </View>
         <View style={styles.amountContainer}>
           <View style={styles.recipientBadge}>
-            <Avatar
-              name={selectedContact.contactUser?.name}
-              size={40}
-            />
+            <Avatar name={selectedContact.contactUser?.name} size={40} />
             <Text style={styles.recipientName}>
               {selectedContact.contactUser?.name}
             </Text>
           </View>
 
-          <Text style={styles.amountLabel}>Enter Amount</Text>
+          <Text style={styles.amountLabel}>Amount</Text>
           <View style={styles.amountInput}>
             <Text style={styles.currencySymbol}>$</Text>
             <Input
@@ -142,7 +176,7 @@ const SendMoneyScreen = ({ navigation }) => {
             />
           </View>
           <Text style={styles.balanceText}>
-            Available: ${balance.toFixed(2)}
+            Available: ${balance.toFixed(2)} | Limit: $2,000/txn
           </Text>
 
           <Input
@@ -167,179 +201,103 @@ const SendMoneyScreen = ({ navigation }) => {
 
   return (
     <View style={styles.container}>
-      <View style={styles.confirmContainer}>
-        <Text style={styles.confirmTitle}>Confirm Transfer</Text>
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => setStep('amount')}>
+          <Text style={styles.backText}>{'< Back'}</Text>
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Confirm Payment</Text>
+        <View style={{ width: 50 }} />
+      </View>
 
+      <View style={styles.confirmContainer}>
         <View style={styles.confirmCard}>
-          <Avatar
-            name={selectedContact.contactUser?.name}
-            size={60}
-          />
-          <Text style={styles.confirmName}>
-            {selectedContact.contactUser?.name}
+          <Avatar name={selectedContact.contactUser?.name} size={64} />
+          <Text style={styles.confirmName}>{selectedContact.contactUser?.name}</Text>
+          <Text style={styles.confirmAmount}>${parseFloat(amount).toFixed(2)}</Text>
+          {note ? <Text style={styles.confirmNote}>"{note}"</Text> : null}
+        </View>
+
+        {/* PIN Entry */}
+        <View style={styles.pinSection}>
+          <Text style={styles.pinLabel}>Enter Wallet PIN</Text>
+          <View style={styles.pinContainer}>
+            {pin.map((digit, index) => (
+              <TextInput
+                key={index}
+                ref={(ref) => { pinRefs.current[index] = ref; }}
+                style={[styles.pinInput, digit ? styles.pinFilled : null]}
+                value={digit ? '●' : ''}
+                maxLength={1}
+                keyboardType="number-pad"
+                secureTextEntry
+                onChangeText={(val) => handlePinChange(val, index)}
+                onKeyPress={({ nativeEvent }) => {
+                  if (nativeEvent.key === 'Backspace' && !pin[index] && index > 0) {
+                    pinRefs.current[index - 1]?.focus();
+                  }
+                }}
+              />
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.securityNote}>
+          <Text style={styles.securityNoteText}>
+            🔒 This transaction is secured with fraud detection and PIN verification
           </Text>
-          <Text style={styles.confirmAmount}>
-            ${parseFloat(amount).toFixed(2)}
-          </Text>
-          {note && <Text style={styles.confirmNote}>"{note}"</Text>}
         </View>
 
         <Button
-          title={`Send $${parseFloat(amount).toFixed(2)}`}
+          title={loading ? 'Sending...' : `Send $${parseFloat(amount).toFixed(2)}`}
           onPress={handleSend}
           loading={loading}
           size="large"
           style={styles.button}
         />
-        <Button
-          title="Cancel"
-          onPress={() => navigation.goBack()}
-          variant="ghost"
-          size="medium"
-        />
+
+        <TouchableOpacity onPress={() => { setStep('select'); setPin(['', '', '', '']); }}>
+          <Text style={styles.cancelText}>Cancel</Text>
+        </TouchableOpacity>
       </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-    paddingHorizontal: SIZES.padding,
-    paddingTop: 16,
-  },
-  title: {
-    fontSize: SIZES.xl,
-    fontWeight: '700',
-    color: COLORS.text,
-    marginBottom: 16,
-  },
-  list: {
-    paddingBottom: 20,
-  },
-  contactItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: 0.5,
-    borderBottomColor: COLORS.border,
-  },
-  contactInfo: {
-    marginLeft: 12,
-    flex: 1,
-  },
-  contactName: {
-    fontSize: SIZES.base,
-    fontWeight: '600',
-    color: COLORS.text,
-  },
-  contactPhone: {
-    fontSize: SIZES.sm,
-    color: COLORS.textSecondary,
-    marginTop: 2,
-  },
-  amountContainer: {
-    flex: 1,
-    paddingTop: 20,
-  },
-  recipientBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.backgroundDark,
-    borderRadius: SIZES.borderRadius,
-    padding: 12,
-    marginBottom: 32,
-  },
-  recipientName: {
-    fontSize: SIZES.base,
-    fontWeight: '600',
-    color: COLORS.text,
-    marginLeft: 12,
-  },
-  amountLabel: {
-    fontSize: SIZES.md,
-    color: COLORS.textSecondary,
-    marginBottom: 12,
-    textAlign: 'center',
-  },
-  amountInput: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
-  },
-  currencySymbol: {
-    fontSize: 36,
-    fontWeight: '700',
-    color: COLORS.text,
-    marginRight: 4,
-  },
-  amountField: {
-    flex: 1,
-    marginBottom: 0,
-  },
-  amountFieldInput: {
-    fontSize: 36,
-    fontWeight: '700',
-    textAlign: 'center',
-    backgroundColor: 'transparent',
-    borderWidth: 0,
-  },
-  balanceText: {
-    fontSize: SIZES.sm,
-    color: COLORS.textSecondary,
-    textAlign: 'center',
-    marginBottom: 32,
-  },
-  button: {
-    marginTop: 16,
-  },
-  confirmContainer: {
-    flex: 1,
-    alignItems: 'center',
-    paddingTop: 40,
-  },
-  confirmTitle: {
-    fontSize: SIZES.xxl,
-    fontWeight: '700',
-    color: COLORS.text,
-    marginBottom: 32,
-  },
-  confirmCard: {
-    backgroundColor: COLORS.backgroundDark,
-    borderRadius: SIZES.borderRadiusLarge,
-    padding: 32,
-    alignItems: 'center',
-    width: '100%',
-    marginBottom: 32,
-  },
-  confirmName: {
-    fontSize: SIZES.lg,
-    fontWeight: '600',
-    color: COLORS.text,
-    marginTop: 12,
-  },
-  confirmAmount: {
-    fontSize: 42,
-    fontWeight: '800',
-    color: COLORS.primary,
-    marginTop: 16,
-  },
-  confirmNote: {
-    fontSize: SIZES.md,
-    color: COLORS.textSecondary,
-    fontStyle: 'italic',
-    marginTop: 8,
-  },
-  empty: {
-    alignItems: 'center',
-    paddingTop: 40,
-  },
-  emptyText: {
-    fontSize: SIZES.md,
-    color: COLORS.textSecondary,
-  },
+  container: { flex: 1, backgroundColor: COLORS.background },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: SIZES.paddingMd, paddingTop: 60, backgroundColor: COLORS.primary },
+  backText: { color: COLORS.white, fontSize: SIZES.lg },
+  headerTitle: { fontSize: SIZES.title, fontWeight: 'bold', color: COLORS.white },
+  list: { padding: SIZES.paddingMd },
+  contactItem: { flexDirection: 'row', alignItems: 'center', padding: 14, marginBottom: 8, borderRadius: SIZES.radiusMd, backgroundColor: COLORS.surface },
+  contactInfo: { marginLeft: 12, flex: 1 },
+  contactName: { fontSize: SIZES.lg, fontWeight: '600', color: COLORS.text },
+  contactPhone: { fontSize: SIZES.sm, color: COLORS.textSecondary, marginTop: 2 },
+  empty: { alignItems: 'center', padding: 40 },
+  emptyText: { color: COLORS.textSecondary },
+  amountContainer: { padding: SIZES.paddingLg, flex: 1 },
+  recipientBadge: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', backgroundColor: COLORS.surface, borderRadius: 24, paddingHorizontal: 16, paddingVertical: 8, marginBottom: 32 },
+  recipientName: { marginLeft: 10, fontSize: SIZES.lg, fontWeight: '600', color: COLORS.text },
+  amountLabel: { fontSize: SIZES.md, color: COLORS.textSecondary, marginBottom: 8 },
+  amountInput: { flexDirection: 'row', alignItems: 'center' },
+  currencySymbol: { fontSize: 36, fontWeight: 'bold', color: COLORS.text, marginRight: 8 },
+  amountField: { flex: 1 },
+  amountFieldInput: { fontSize: 36, fontWeight: 'bold' },
+  balanceText: { fontSize: SIZES.sm, color: COLORS.textSecondary, marginTop: 4, marginBottom: 24 },
+  button: { marginTop: 24 },
+  confirmContainer: { flex: 1, padding: SIZES.paddingLg, alignItems: 'center' },
+  confirmCard: { alignItems: 'center', backgroundColor: COLORS.surface, borderRadius: SIZES.radiusLg, padding: 32, width: '100%', marginBottom: 24 },
+  confirmName: { fontSize: SIZES.xl, fontWeight: '600', color: COLORS.text, marginTop: 12 },
+  confirmAmount: { fontSize: 42, fontWeight: 'bold', color: COLORS.primary, marginTop: 8 },
+  confirmNote: { fontSize: SIZES.md, color: COLORS.textSecondary, marginTop: 8, fontStyle: 'italic' },
+  pinSection: { alignItems: 'center', marginBottom: 20 },
+  pinLabel: { fontSize: SIZES.md, color: COLORS.text, fontWeight: '600', marginBottom: 12 },
+  pinContainer: { flexDirection: 'row', gap: 12 },
+  pinInput: { width: 50, height: 50, borderRadius: SIZES.radiusMd, borderWidth: 2, borderColor: COLORS.border, textAlign: 'center', fontSize: SIZES.xxl, backgroundColor: COLORS.surface },
+  pinFilled: { borderColor: COLORS.primary },
+  securityNote: { backgroundColor: '#F0F8FF', padding: 12, borderRadius: SIZES.radiusSm, marginBottom: 20, width: '100%' },
+  securityNoteText: { fontSize: SIZES.sm, color: COLORS.info, textAlign: 'center' },
+  cancelText: { color: COLORS.textSecondary, fontSize: SIZES.md, marginTop: 16 },
 });
 
 export default SendMoneyScreen;

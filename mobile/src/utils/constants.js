@@ -1,98 +1,104 @@
-// App Constants
-export const APP_NAME = 'PULSE';
+import { Platform } from 'react-native';
 
-// API Configuration
+export const APP_NAME = 'PULSE';
+export const APP_VERSION = '2.0.0';
+
+const DEV_BASE_URL = Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://localhost:3000';
+
 export const API_BASE_URL = __DEV__
-  ? 'http://localhost:3000/api'
+  ? `${DEV_BASE_URL}/api`
   : 'https://api.pulse-app.com/api';
 
 export const SOCKET_URL = __DEV__
-  ? 'http://localhost:3000'
+  ? DEV_BASE_URL
   : 'https://api.pulse-app.com';
 
-// Colors
 export const COLORS = {
   primary: '#6C63FF',
   primaryDark: '#5A52D5',
   primaryLight: '#8B85FF',
-  secondary: '#00D4AA',
-  secondaryDark: '#00B894',
+  secondary: '#2ECC71',
   accent: '#FF6B6B',
   background: '#FFFFFF',
-  backgroundDark: '#F5F6FA',
-  surface: '#FFFFFF',
-  text: '#2D3436',
-  textSecondary: '#636E72',
-  textLight: '#B2BEC3',
-  border: '#DFE6E9',
-  success: '#00B894',
-  warning: '#FDCB6E',
-  error: '#FF7675',
-  online: '#00B894',
-  sent: '#6C63FF',
-  received: '#F0F0F5',
+  surface: '#F8F9FA',
+  card: '#FFFFFF',
+  text: '#1A1A2E',
+  textSecondary: '#6C757D',
+  textLight: '#ADB5BD',
+  border: '#E9ECEF',
+  success: '#2ECC71',
+  error: '#E74C3C',
+  warning: '#F39C12',
+  info: '#3498DB',
+  online: '#2ECC71',
+  offline: '#ADB5BD',
+  sent: '#ADB5BD',
+  delivered: '#6C63FF',
+  read: '#2ECC71',
   white: '#FFFFFF',
   black: '#000000',
   overlay: 'rgba(0,0,0,0.5)',
-  chatBubbleSent: '#6C63FF',
-  chatBubbleReceived: '#F0F0F5',
+  chatBubbleMine: '#6C63FF',
+  chatBubbleTheirs: '#F1F0F0',
+  statusGradient: ['#6C63FF', '#FF6B6B', '#F39C12', '#2ECC71'],
+  frozen: '#E74C3C',
+  callGreen: '#2ECC71',
+  callRed: '#E74C3C',
 };
 
-// Fonts
-export const FONTS = {
-  regular: 'System',
-  medium: 'System',
-  bold: 'System',
-  light: 'System',
-};
-
-// Sizes
 export const SIZES = {
   xs: 10,
   sm: 12,
   md: 14,
-  base: 16,
-  lg: 18,
-  xl: 20,
+  lg: 16,
+  xl: 18,
   xxl: 24,
-  xxxl: 30,
-  title: 32,
-  avatar: 50,
-  avatarSmall: 40,
-  avatarLarge: 80,
-  iconSmall: 20,
-  icon: 24,
-  iconLarge: 32,
-  borderRadius: 12,
-  borderRadiusSmall: 8,
-  borderRadiusLarge: 20,
-  padding: 16,
-  paddingSmall: 8,
-  paddingLarge: 24,
+  xxxl: 32,
+  title: 20,
+  heading: 28,
+  hero: 36,
+  paddingSm: 8,
+  paddingMd: 16,
+  paddingLg: 24,
+  radiusSm: 8,
+  radiusMd: 12,
+  radiusLg: 20,
+  radiusFull: 100,
+  avatarSm: 36,
+  avatarMd: 50,
+  avatarLg: 80,
+  avatarXl: 120,
 };
 
-// Storage Keys
 export const STORAGE_KEYS = {
   TOKEN: '@pulse_token',
   USER: '@pulse_user',
   THEME: '@pulse_theme',
+  WALLET_PIN: '@pulse_wallet_pin_set',
+  BIOMETRIC: '@pulse_biometric',
 };
 
-// Message Types
 export const MESSAGE_TYPES = {
   TEXT: 'text',
   IMAGE: 'image',
   FILE: 'file',
   AUDIO: 'audio',
   VIDEO: 'video',
+  VOICE: 'voice',
   SYSTEM: 'system',
   PAYMENT: 'payment',
+  LOCATION: 'location',
+  CONTACT: 'contact',
+  STICKER: 'sticker',
 };
 
-// Transaction Types
 export const TRANSACTION_TYPES = {
   TRANSFER: 'transfer',
   DEPOSIT: 'deposit',
   WITHDRAWAL: 'withdrawal',
   PAYMENT: 'payment',
+  REQUEST: 'request',
+  REFUND: 'refund',
 };
+
+export const REACTIONS = ['❤️', '😂', '😮', '😢', '🙏', '👍'];
